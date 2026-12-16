@@ -10,7 +10,7 @@ Mouse:  left-drag   jump a ship in (drop point, then direction and speed)
         right-click puff of gas (hold to pour a steady stream)
         wheel       zoom
 Keys:   arrows tilt and zoom, s random ship, g random gas, space pause,
-        m braille dots / ASCII, i info, h help, q quit
+        m braille dots / ASCII, i info, c c clear city lights and stats, h help, q quit
 """
 
 from __future__ import annotations
@@ -29,6 +29,7 @@ from term import Terminal
 from world import v_circ
 
 R_CAM = 120.0
+CLEAR_WINDOW = 3.0               # seconds to confirm clearing with a second c
 ZOOM_MIN, ZOOM_MAX = 0.25, 2.5   # zoomed all the way out, the view is ~4x wider
 HINT = "drag: jump a ship in · right-click (hold): gas · ↑↓ tilt · +/- zoom · h help · q quit"
 HELP = [
@@ -38,6 +39,7 @@ HELP = [
     "↑ ↓          tilt      ← → / + - / wheel   zoom",
     "s  random ship    g  random gas    space  pause",
     "m  braille dots / ascii            i  info",
+    "c c  clear city lights and stats (press twice)",
     "h  this help      q  quit",
 ]
 
@@ -80,6 +82,8 @@ class App:
         self.paused = False
         self.show_info = False
         self.show_help = False
+        self.clear_armed = -1e9        # when c was first pressed; a second c within
+        self.cleared_at = -1e9         # CLEAR_WINDOW seconds clears the record
         self.started = time.monotonic()
 
     # ------------------------------------------------------------ geometry
@@ -122,6 +126,13 @@ class App:
                 self.show_info = not self.show_info
             elif k in ("h", "H", "?"):
                 self.show_help = not self.show_help
+            elif k in ("c", "C"):
+                now = time.monotonic()
+                if now - self.clear_armed < CLEAR_WINDOW:
+                    self.scene.reset_record()
+                    self.clear_armed, self.cleared_at = -1e9, now
+                else:
+                    self.clear_armed = now
             return True
 
         _, button, col, row, kind = ev
@@ -193,6 +204,13 @@ class App:
                        f" · {self.renderer.mode}", dim)
         if self.paused:
             text(0, cols - 9, "paused", dim)
+        now = time.monotonic()
+        if now - self.clear_armed < CLEAR_WINDOW:
+            msg = "press c again to clear all city lights and stats"
+            text(rows - 2, max((cols - len(msg)) // 2, 0), msg, np.array([255.0, 170.0, 90.0]))
+        elif now - self.cleared_at < 2.0:
+            msg = "city lights and stats cleared"
+            text(rows - 2, max((cols - len(msg)) // 2, 0), msg, dim * 1.2)
         if self.drag:
             c0, r0, c1, r1 = self.drag
             cyan = np.array([150.0, 210.0, 255.0])

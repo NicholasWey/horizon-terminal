@@ -351,6 +351,15 @@ class Scene:
         except OSError:
             pass
 
+    def reset_record(self):
+        """Forget every landing: the city lights they built and the landed and lost
+        counts. Saved at once, so quitting uncleanly can't bring them back. (The
+        planet's own small towns come from its terrain and stay.)"""
+        self.planet.lights = set()
+        self.landed = 0
+        self.lost = 0
+        self.save()
+
     def save(self):
         if self.persist:
             self._save_lights()

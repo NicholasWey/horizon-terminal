@@ -59,6 +59,7 @@ whatever grid it gets.
 | `space` | Pause |
 | `m` | Braille dots (default, 2 x 4 per character) or plain ASCII |
 | `i` | Info line (landed, lost, ships, gas, mode) |
+| `c` `c` | Clear the city lights and the landed / lost counts. Press twice within 3 seconds: the first press only asks. |
 | `h` | Help |
 | `q`, `Esc` | Quit |
 

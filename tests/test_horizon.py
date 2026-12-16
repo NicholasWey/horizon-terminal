@@ -626,3 +626,25 @@ def test_painter_turns_cells_into_pixels():
     assert (blank == BACKGROUND).all()
     lit = full[full[:, 0] > 200]
     assert len(lit) > 0 and (lit[:, 2] < 60).all()       # orange, not white
+
+
+def test_clearing_city_lights_takes_two_presses(monkeypatch, tmp_path):
+    """One c only asks; a second c within the window clears the lights and the
+    landed / lost counts, and saves that at once."""
+    import argparse
+    import sim
+    from horizon import App
+    monkeypatch.setattr(sim, "LIGHTS_FILE", tmp_path / "lights.json")
+    app = App(argparse.Namespace(seed=1, fresh=False, demo=False))
+    sc = app.scene
+    sc.planet.lights = {(3, 4), (5, 6)}
+    sc.landed, sc.lost = 7, 3
+    app.handle(("key", "c"))
+    assert sc.planet.lights and sc.landed == 7            # first press only asks
+    app.clear_armed -= 10.0                               # the window lapses
+    app.handle(("key", "c"))
+    assert sc.planet.lights                               # that one only re-armed
+    app.handle(("key", "c"))
+    assert sc.planet.lights == set() and sc.landed == 0 and sc.lost == 0
+    saved = sim.json.loads((tmp_path / "lights.json").read_text())
+    assert saved == {"lights": [], "landed": 0, "lost": 0}
