@@ -13,6 +13,8 @@ Keys:   arrows tilt and zoom, s random ship, g random gas, space pause,
         m braille dots / ASCII, i info, h help, q quit
 """
 
+from __future__ import annotations
+
 import argparse
 import math
 import sys
@@ -71,10 +73,10 @@ class App:
         self.changed_at = 0.0
         self.tilt = 9.0
         self.zoom = 1.0
-        self.view = None
-        self.size = None
-        self.drag = None          # (col0, row0, col, row) while the left button is held
-        self.pour = None          # (col, row) while the right button is held
+        self.view: View                  # built by rebuild() on the first frame
+        self.size = (0, 0)
+        self.drag: tuple[int, int, int, int] | None = None   # (col0, row0, col, row) held
+        self.pour: tuple[int, int] | None = None             # (col, row) while right is held
         self.paused = False
         self.show_info = False
         self.show_help = False
@@ -141,7 +143,7 @@ class App:
         elif kind == "drag" and self.drag:
             self.drag = (self.drag[0], self.drag[1], col, row)
         elif kind == "release" and self.drag:
-            self.release_drag(col, row)
+            self.release_drag(self.drag, col, row)
         return True
 
     def pour_step(self, real_dt):
@@ -155,8 +157,8 @@ class App:
         x1, z1 = self.world_point(c1, r1)
         return x0, z0, (x1 - x0) / 40.0, (z1 - z0) / 40.0
 
-    def release_drag(self, col, row):
-        c0, r0, _, _ = self.drag
+    def release_drag(self, drag, col, row):
+        c0, r0, _, _ = drag
         self.drag = None
         x, z, vx, vz = self.drag_velocity(c0, r0, col, row)
         if abs(col - c0) + abs(row - r0) <= 1:

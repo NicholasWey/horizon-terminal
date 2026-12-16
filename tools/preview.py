@@ -10,19 +10,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from PIL import Image, ImageDraw, ImageFont  # noqa: E402
+from PIL import Image  # noqa: E402
 
 from lens import LensTable  # noqa: E402
 from render import Renderer, View  # noqa: E402
 from sim import Scene  # noqa: E402
+from tools.frames import Painter  # noqa: E402
 from world import v_circ  # noqa: E402
-
-FONT_CANDIDATES = [
-    str(Path.home() / "AppData/Local/Microsoft/Windows/Fonts/CaskaydiaCoveNerdFont-Regular.ttf"),
-    "C:/Windows/Fonts/CascadiaMono.ttf",
-    "/usr/share/fonts/TTF/CaskaydiaCoveNerdFontMono-Regular.ttf",
-    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
-]
 
 
 def main():
@@ -66,17 +60,7 @@ def main():
     renderer.mode = a.mode
     chars, color = renderer.render(view, scene)
 
-    font = next((ImageFont.truetype(f, 16) for f in FONT_CANDIDATES if Path(f).exists()), None)
-    cw = int(round(font.getlength("M")))
-    ch = int(round(cw * 2.1))
-    img = Image.new("RGB", (a.cols * cw, a.rows * ch), (12, 12, 18))
-    d = ImageDraw.Draw(img)
-    for r in range(a.rows):
-        for c in range(a.cols):
-            g = chars[r, c]
-            if g != " ":
-                d.text((c * cw, r * ch), g, font=font, fill=tuple(int(v) for v in color[r, c]))
-    img.save(a.out)
+    Image.fromarray(Painter(16).paint(chars, color)).save(a.out)
     print(f"{a.out}  ships={len(scene.ships)} gas={scene.fluid.total_mass:.0f} "
           f"landed={scene.landed} lost={scene.lost}")
 

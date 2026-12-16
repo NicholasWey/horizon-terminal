@@ -69,7 +69,9 @@ def parse(buf):
 
 class Terminal:
     def __init__(self):
-        self.windows = os.name == "nt"
+        # sys.platform rather than os.name: type checkers understand it, so each
+        # platform's branch below is checked only on that platform.
+        self.windows = sys.platform == "win32"
         self._pending = ""
 
     # ------------------------------------------------------------- lifecycle
@@ -104,6 +106,8 @@ class Terminal:
 
     # ------------------------------------------------------------------ unix
     def _unix_enter(self):
+        if sys.platform == "win32":
+            return
         import termios
         import tty
         self._fd = sys.stdin.fileno()
@@ -111,10 +115,14 @@ class Terminal:
         tty.setcbreak(self._fd)
 
     def _unix_exit(self):
+        if sys.platform == "win32":
+            return
         import termios
         termios.tcsetattr(self._fd, termios.TCSADRAIN, self._saved)
 
     def _unix_read(self):
+        if sys.platform == "win32":
+            return ""
         import select
         out = b""
         while select.select([self._fd], [], [], 0)[0]:
@@ -126,6 +134,8 @@ class Terminal:
 
     # --------------------------------------------------------------- windows
     def _win_enter(self):
+        if sys.platform != "win32":
+            return
         import ctypes
         from ctypes import wintypes
 
@@ -161,10 +171,14 @@ class Terminal:
         self._wintypes = wintypes
 
     def _win_exit(self):
+        if sys.platform != "win32":
+            return
         self._k32.SetConsoleMode(self._hin, self._in_mode)
         self._k32.SetConsoleMode(self._hout, self._out_mode)
 
     def _win_read(self):
+        if sys.platform != "win32":
+            return ""
         ctypes, wintypes, k32 = self._ctypes, self._wintypes, self._k32
         out = []
         while True:

@@ -364,10 +364,9 @@ def _planet_rays(lens, e1, e2, b, phi_end, phi_peri, P, planet, t, th):
     done = np.zeros(m, dtype=bool)
     Ldir = -P / np.linalg.norm(P)
     spin = planet.spin(t)
-    if planet.lights:
-        grid = np.zeros((planet.LAT_BINS, planet.LON_BINS), dtype=bool)
-        for la, lo in planet.lights:
-            grid[la, lo] = True
+    grid = np.zeros((planet.LAT_BINS, planet.LON_BINS), dtype=bool)   # landed ships' bins
+    for la, lo in planet.lights:
+        grid[la, lo] = True
     for extra in (0.0, 2 * np.pi):
         ph = phi_p + extra
         ok = (~done) & (ph < phi_end)
@@ -435,8 +434,7 @@ def _planet_rays(lens, e1, e2, b, phi_end, phi_peri, P, planet, t, th):
         ty, tx = (fy * 3).astype(np.int64), (fx * 3).astype(np.int64)
         speck = ((ty * 7919) ^ (tx * 104729)) % 101
         native = land & ~ice & (hgt < 0.9) & (speck < 5)
-        settled = (grid[lb, ob] & (speck < 35)) if planet.lights \
-            else np.zeros(len(hidx), dtype=bool)
+        settled = grid[lb, ob] & (speck < 35)
         town = night & (native | settled)
         if town.any():
             twinkle = 0.85 + 0.15 * np.sin(t * 0.05 + lb * 1.7 + ob)
@@ -609,8 +607,8 @@ class Renderer:
         shift = scene.theta_cam / (2 * np.pi) * N_PSI
         pidx, pphi, pL, prgb, pkind = planet
         ptown = pkind == 2
-        has_planet = len(pidx) > 0
-        if has_planet:
+        pdot = None                       # each dot's planet phi, if the planet is on screen
+        if len(pidx) > 0:
             pdot = np.full(M, np.inf, np.float32)
             pdot[pidx] = pphi
             self.pdot = pdot
@@ -621,7 +619,7 @@ class Renderer:
             temp = T_f.take(flat)
             t2 = temp * temp
             em = np.float32(EMIS) * rho * t2 * t2
-            if has_planet:
+            if pdot is not None:
                 em = em * (c["phi"] < pdot.take(idx))      # behind the planet: unseen
             tr = trans[idx]
             E = tr * em * c["g3"]
@@ -640,7 +638,7 @@ class Renderer:
         rgb = temp_rgb(Tc) * (0.35 + 0.65 * bright)[:, None] * Lc[:, None]
         wsum = Lc.astype(float)
 
-        if has_planet:
+        if pdot is not None:
             tp = trans[pidx].astype(float)                     # gas between camera and planet
             # The planet is solid: every covered dot is on, and shading lives in the
             # color. Only gas in front thins it out.
@@ -818,6 +816,7 @@ class Renderer:
 
         def dot_line(c0, r0, c1, r1, rgb, drop=0.12):
             """The same line one dot per step: 2 x 4 finer than glyphs."""
+            assert dots is not None                  # only called in braille mode
             X0, Y0 = _Dots.at(c0, r0)
             X1, Y1 = _Dots.at(c1, r1)
             n = int(max(abs(X1 - X0), abs(Y1 - Y0))) + 1
@@ -852,7 +851,7 @@ class Renderer:
             if not v1[0]:
                 return
             rgb = _STREAK_HOT * (0.4 + 0.6 * k)
-            if fine:
+            if dots is not None:
                 X0, Y0 = _Dots.at(c1[0], r1[0])
                 X, Y = _Dots.disc(X0, Y0, 0.6 + 0.6 * k)
                 X, Y = dots.add(X, Y, rgb, 0.6)
@@ -918,7 +917,7 @@ class Renderer:
                     continue
                 k = 1.0 - age / e["life"]
                 base = np.array(e["color"], dtype=float) * max(vis, 0.5)
-                if fine:
+                if dots is not None:
                     X0, Y0 = _Dots.at(c1[0], r1[0])
                     flash = e["kind"] == "flash"
                     X, Y = _Dots.disc(X0, Y0, (1.6 if k > 0.6 else 0.9) if flash else 0.8)
@@ -954,7 +953,7 @@ class Renderer:
                 vis2 = seen(sc[0], sr[0], sphi[0], 1e9)
                 if vis2 > 0.25:
                     speck = np.array([150.0, 158.0, 175.0]) * vis2
-                    if fine:
+                    if dots is not None:
                         X0, Y0 = _Dots.at(sc[0], sr[0])
                         dots.add([X0 - 0.5, X0 + 0.5], [Y0, Y0], speck, 0.5)
                     else:
@@ -985,7 +984,7 @@ class Renderer:
             if thrust > 0.05 and not (low and rng.random() < 0.45):
                 plume = (-dc / hm, -dr / hm)
 
-            if fine:
+            if dots is not None:
                 X0, Y0 = _Dots.at(c, r)
                 # Farther ships draw smaller, and so does everything zoomed out (but a
                 # ship never shrinks below ~4 dots long).

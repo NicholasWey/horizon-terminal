@@ -114,7 +114,7 @@ def test_effective_force_reproduces_binet_precession():
         x += vx * dt
         z += vz * dt
         r = math.hypot(x, z)
-        if rprev2 is not None and rprev < rprev2 and rprev < r:
+        if rprev2 is not None and rprev is not None and rprev < rprev2 and rprev < r:
             peri.append(prev)
             if len(peri) == 2:
                 break
@@ -367,6 +367,7 @@ def test_ship_behind_the_limb_is_cut_dot_by_dot(lens):
     full = len(_ship_dots((c[0] + 0.5) * 2, (r[0] + 0.5) * 4, 0.0, 0.9)[0])
     drawn = rend.drawn["ship"]
     assert drawn                                        # some of it shows...
+    assert rend.pdot is not None                        # the planet is on screen
     pd = rend.pdot.reshape(-1, 8)
     covered = {(i % v.cols, i // v.cols) for i in np.nonzero(np.isfinite(pd).all(axis=1))[0]}
     assert not (drawn & covered)                        # ...but none over the solid disc
@@ -380,6 +381,7 @@ def test_planet_is_drawn_in_braille(lens):
     view = View(lens, 140, 44)
     rend = Renderer()
     chars, color = rend.render(view, scene)
+    assert rend.pdot is not None                        # the planet is on screen
     hit = np.isfinite(rend.pdot).reshape(view.rows, view.cols, 8)
     cells = hit.any(axis=2)
     assert cells.sum() > 20
@@ -605,3 +607,22 @@ def test_parse_keeps_partial_sequence():
 def test_parse_lone_escape_and_wheel():
     assert parse("\x1b")[0] == [("key", "esc")]
     assert parse("\x1b[<64;5;5M")[0] == [("mouse", 0, 4, 4, "wheel")]
+
+
+def test_painter_turns_cells_into_pixels():
+    """Recording and previews paint cells with the terminal font: a braille cell
+    lights pixels in its own colour, a blank cell stays background."""
+    pytest.importorskip("PIL")
+    from tools.frames import BACKGROUND, Painter
+    try:
+        p = Painter(12)
+    except SystemExit:
+        pytest.skip("no monospace font on this machine")
+    chars = np.array([["\u28ff", " "]])
+    color = np.array([[[250.0, 120.0, 30.0], [255.0, 255.0, 255.0]]])
+    px = p.paint(chars, color)
+    assert px.shape == (p.ch, 2 * p.cw, 3) and px.dtype == np.uint8
+    full, blank = px[:, :p.cw].reshape(-1, 3), px[:, p.cw:].reshape(-1, 3)
+    assert (blank == BACKGROUND).all()
+    lit = full[full[:, 0] > 200]
+    assert len(lit) > 0 and (lit[:, 2] < 60).all()       # orange, not white
